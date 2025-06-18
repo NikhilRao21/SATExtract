@@ -69,6 +69,7 @@ public class Main {
             // Buffer output and log messages
             StringBuilder outputBuffer = new StringBuilder();
             StringBuilder logBuffer = new StringBuilder();
+            int previousPage = 1;
             for (int i = 1; i < questions.length; i++) {
                 try {
                     String currQ = questions[i];
@@ -160,7 +161,8 @@ public class Main {
 
 
                     // Cache page numbers to avoid redundant PDF scans
-                    int pageTopQ = PDFImageExtractor.textOnWhatPage(document, "ID: " + QuestionID);
+                    int pageTopQ = PDFImageExtractor.textOnWhatPage(document, "ID: " + QuestionID, previousPage);
+                    previousPage=pageTopQ;
                     int pageBottomQ = PDFImageExtractor.textOnWhatPage(document, QuestionID + " Ans", pageTopQ);
                     int topYQ = (int) PDFTextLocator.GetCoordinates(document, "ID: " + QuestionID, pageTopQ);
                     int bottomYQ = (int) PDFTextLocator.GetCoordinates(document, QuestionID + " Ans", pageBottomQ);
@@ -182,8 +184,8 @@ public class Main {
 
                     int topYAPage = PDFImageExtractor.textOnWhatPage(document, "Rationale", pageBottomQ);
                     int topYA = (int) PDFTextLocator.GetCoordinates(document, "Rationale", topYAPage);
-                    int bottomYAPage = PDFImageExtractor.textOnWhatPage(document, "\nQuestion Difficulty", topYAPage);
-                    int bottomYA = (int) PDFTextLocator.GetCoordinates(document, "\nQuestion Difficulty", bottomYAPage);
+                    int bottomYAPage = PDFImageExtractor.textOnWhatPage(document, "Question Difficulty", topYAPage);
+                    int bottomYA = (int) PDFTextLocator.GetCoordinates(document, "Question Difficulty", bottomYAPage);
                     boolean differentPageA = topYAPage != bottomYAPage;
                     if (differentPageA) {
                         topA = PDFImageExtractor.renderPageAsBufferedImage(document, pageBottomQ, 0, topYA - 10, 612, 0, 72);
