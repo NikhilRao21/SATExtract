@@ -24,18 +24,6 @@ public class PDFImageExtractor {
     /**
      * Extract all images from a PDF document and return them as base64 strings
      */
-    public static List<String> extractImagesAsBase64(String pdfPath) throws IOException {
-        List<String> base64Images = new ArrayList<>();
-
-        try (PDDocument document = Loader.loadPDF(new File(pdfPath))) {
-            for (PDPage page : document.getPages()) {
-                PDResources resources = page.getResources();
-                extractImagesFromResources(resources, base64Images);
-            }
-        }
-
-        return base64Images;
-    }
 
     /**
      * Extract images from PDF resources recursively
@@ -109,20 +97,6 @@ public class PDFImageExtractor {
     /**
      * Extract images with metadata (including dimensions and format)
      */
-    public static List<ImageData> extractImagesWithMetadata(String pdfPath) throws IOException {
-        List<ImageData> imageDataList = new ArrayList<>();
-
-        try (PDDocument document = Loader.loadPDF(new File(pdfPath))) {
-            int pageNumber = 0;
-            for (PDPage page : document.getPages()) {
-                pageNumber++;
-                PDResources resources = page.getResources();
-                extractImagesWithMetadataFromResources(resources, imageDataList, pageNumber);
-            }
-        }
-
-        return imageDataList;
-    }
 
     private static void extractImagesWithMetadataFromResources(PDResources resources,
                                                                List<ImageData> imageDataList,
@@ -157,26 +131,6 @@ public class PDFImageExtractor {
     /**
      * Alternative method: Render entire PDF pages as images and convert to base64
      */
-    public static List<String> renderPagesAsBase64Images(String pdfPath, float dpi) throws IOException {
-        List<String> base64Images = new ArrayList<>();
-
-        try (PDDocument document = Loader.loadPDF(new File(pdfPath))) {
-            PDFRenderer renderer = new PDFRenderer(document);
-
-            for (int page = 0; page < document.getNumberOfPages(); page++) {
-                BufferedImage image = renderer.renderImageWithDPI(page, dpi, ImageType.RGB);
-
-                ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                ImageIO.write(image, "png", baos);
-
-                byte[] imageBytes = baos.toByteArray();
-                String base64 = Base64.getEncoder().encodeToString(imageBytes);
-                base64Images.add(base64);
-            }
-        }
-
-        return base64Images;
-    }
 
     /**
      * Data class to hold image information
@@ -199,12 +153,6 @@ public class PDFImageExtractor {
         }
 
         // Getters
-        public String getBase64() { return base64; }
-        public int getWidth() { return width; }
-        public int getHeight() { return height; }
-        public String getFormat() { return format; }
-        public int getPageNumber() { return pageNumber; }
-        public String getName() { return name; }
 
         @Override
         public String toString() {
