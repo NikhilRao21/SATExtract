@@ -24,11 +24,14 @@ public class Main {
 
         String fileName = args[1];
 
+        Boolean append = Boolean.parseBoolean(args[2]);
+        int dpi = 125;
+
         String delim = "|";
 
 
-        PrintWriter writer = null;
-        PrintWriter logger = null;
+        final PrintWriter writer;
+        final PrintWriter logger;
 
         File f = new File(fileName);
         File log = new File(f.getParent() + "/log.txt");
@@ -44,20 +47,22 @@ public class Main {
         }
 
         try {
-            OutputStream os = new FileOutputStream(f);
+            OutputStream os = new FileOutputStream(f,append);
             writer = new PrintWriter(new OutputStreamWriter(os, StandardCharsets.UTF_8));
         } catch (Exception e) {
-
+            throw new RuntimeException();
         }
         try {
             OutputStream os = new FileOutputStream(log);
             logger = new PrintWriter(new OutputStreamWriter(os, StandardCharsets.UTF_8));
         } catch (Exception e) {
-
+            throw new RuntimeException();
         }
 
 
-        writer.println("Assessment" + delim + "Test" + delim + "Domain" + delim + "Skill" + delim + "Difficulty" + delim + "QuestionText" + delim + "QuestionID" + delim + "QuestionAnswerChoiceA" + delim + "QuestionAnswerChoiceB" + delim + "QuestionAnswerChoiceC" + delim + "QuestionAnswerChoiceD" + delim + "QImage" + delim + "AImage" + delim + "Answer" + delim + "Rationale");
+        if (!append) {
+            writer.println("Assessment" + delim + "Test" + delim + "Domain" + delim + "Skill" + delim + "Difficulty" + delim + "QuestionText" + delim + "QuestionID" + delim + "QuestionAnswerChoiceA" + delim + "QuestionAnswerChoiceB" + delim + "QuestionAnswerChoiceC" + delim + "QuestionAnswerChoiceD" + delim + "QImage" + delim + "AImage" + delim + "Answer" + delim + "Rationale");
+        }
         logger.println("Log File for " + fileName + " as of date: " + LocalDate.now() + ", started at time: " + LocalTime.now());
 
         StringBuilder outputBuffer = new StringBuilder();
@@ -86,19 +91,28 @@ public class Main {
                 int end = Math.min(batchStart + batchSize, questions.length);
                 futures.add(executor.submit(() -> {
                     int prevPage = 1;
+                    int count = 0;
                     for (int i = start; i < end; i++) {
                         try {
                             String Test, Domain, Skill, Difficulty, QuestionText = "", QuestionID, QuestionAnswerChoiceA, QuestionAnswerChoiceB, QuestionAnswerChoiceC, QuestionAnswerChoiceD, QImage, Answer, Rationale, Assessment, AImage;
                             String localQuestions = questions[i].substring(questions[i].indexOf("\n"));
                             QuestionID = localQuestions.substring(0, localQuestions.indexOf("\n", 1)).replace("\n", " ").strip();
                             localQuestions = localQuestions.substring(localQuestions.indexOf("\n", 1));
+                            if (localQuestions.contains("msup")) {
+                                logQueue.add("Question ID (" + QuestionID + ") has msup" + "\n");
+                            }
                             Assessment = localQuestions.substring(localQuestions.indexOf("Assessment\n") + 10, localQuestions.indexOf("\nTest", 1)).replace("\n", " ").strip();
                             Test = localQuestions.substring(localQuestions.indexOf("Test\n") + 5, localQuestions.indexOf("\nDomain", 1)).replace("\n", " ").strip();
                             Domain = localQuestions.substring(localQuestions.indexOf("Domain\n") + 7, localQuestions.indexOf("\nSkill", 1)).replace("\n", " ").strip();
                             Skill = localQuestions.substring(localQuestions.indexOf("Skill\n") + 6, localQuestions.indexOf("\nDifficulty", 1)).replace("\n", " ").strip();
                             Difficulty = localQuestions.substring(localQuestions.indexOf("Question Difficulty:") + 20, localQuestions.indexOf("\n", localQuestions.indexOf("Question Difficulty:") + 20)).replace("\n", " ").strip();
                             localQuestions = localQuestions.substring(0, localQuestions.indexOf("Assessment\n")) + localQuestions.substring(localQuestions.indexOf("Difficulty\n") + 10);
-                            Answer = localQuestions.substring(localQuestions.indexOf("Correct Answer:") + 16, localQuestions.indexOf("\n", localQuestions.indexOf("Correct Answer:") + 16)).replace("\n", " ").strip();
+                            if (localQuestions.indexOf("Correct Answer:", 10) != -1) {
+                                Answer = localQuestions.substring(localQuestions.indexOf("Correct Answer:", 10) + 16, localQuestions.indexOf("\n", localQuestions.indexOf("Correct Answer:") + 16)).replace("\n", " ").strip();
+                            } else {
+                                Answer = localQuestions.substring(localQuestions.indexOf("The correct answer is", 10), localQuestions.indexOf(".", localQuestions.indexOf("Correct Answer:") + 16)).replace("\n", " ").strip();
+
+                            }
                             Rationale = localQuestions.substring(localQuestions.indexOf("Rationale\n") + 9, localQuestions.indexOf("Question Difficulty") - 1);
                             localQuestions = localQuestions.substring(0, localQuestions.indexOf(QuestionID, 5));
                             if (localQuestions.contains("A. ")) {
@@ -142,15 +156,15 @@ public class Main {
                                 int bottomYQ = (int) PDFTextLocator.GetCoordinates(threadDoc, QuestionID + " Ans", pageBottomQ);
                                 boolean differentPage = pageTopQ != pageBottomQ;
                                 if (differentPage) {
-                                    BufferedImage topQ = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, pageTopQ, 0, topYQ - 10, 612, 0, 72);
-                                    BufferedImage bottomQ = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, pageBottomQ, 0, 792, 612, bottomYQ + 20, 72);
+                                    BufferedImage topQ = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, pageTopQ, 0, topYQ - 10, 612, 0, dpi);
+                                    BufferedImage bottomQ = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, pageBottomQ, 0, 792, 612, bottomYQ + 20, dpi);
                                     questionImage = new BufferedImage(topQ.getWidth(), topQ.getHeight() + bottomQ.getHeight(), BufferedImage.TYPE_INT_RGB);
                                     Graphics2D g = questionImage.createGraphics();
                                     g.drawImage(topQ, 0, 0, null);
                                     g.drawImage(bottomQ, 0, topQ.getHeight(), null);
                                     g.dispose();
                                 } else {
-                                    questionImage = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, pageTopQ, 0, topYQ - 10, 612, bottomYQ + 20, 72);
+                                    questionImage = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, pageTopQ, 0, topYQ - 10, 612, bottomYQ + 20, dpi);
                                 }
                                 int topYAPage = PDFImageExtractor.textOnWhatPage(threadDoc, "Rationale", pageBottomQ);
                                 int topYA = (int) PDFTextLocator.GetCoordinates(threadDoc, "Rationale", topYAPage);
@@ -158,15 +172,15 @@ public class Main {
                                 int bottomYA = (int) PDFTextLocator.GetCoordinates(threadDoc, "Question Difficulty", bottomYAPage);
                                 boolean differentPageA = topYAPage != bottomYAPage;
                                 if (differentPageA) {
-                                    BufferedImage topA = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, pageBottomQ, 0, topYA - 10, 612, 0, 72);
-                                    BufferedImage bottomA = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, bottomYAPage, 0, 792, 612, bottomYA+10, 72);
+                                    BufferedImage topA = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, pageBottomQ, 0, topYA - 10, 612, 0, dpi);
+                                    BufferedImage bottomA = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, bottomYAPage, 0, 792, 612, bottomYA+10, dpi);
                                     answerImage = new BufferedImage(topA.getWidth(), topA.getHeight() + bottomA.getHeight(), BufferedImage.TYPE_INT_RGB);
                                     Graphics2D g = answerImage.createGraphics();
                                     g.drawImage(topA, 0, 0, null);
                                     g.drawImage(bottomA, 0, topA.getHeight(), null);
                                     g.dispose();
                                 } else {
-                                    answerImage = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, topYAPage, 0, topYA - 10, 612, bottomYA+10, 72);
+                                    answerImage = PDFImageExtractor.renderPageAsBufferedImage(threadDoc, topYAPage, 0, topYA - 10, 612, bottomYA+10, dpi);
                                 }
                             } catch (Exception e) {
                                 // Handle image extraction error
@@ -176,6 +190,14 @@ public class Main {
                             String print = Assessment + delim + Test + delim + Domain + delim + Skill + delim + Difficulty + delim + QuestionText + delim + QuestionID + delim + QuestionAnswerChoiceA + delim + QuestionAnswerChoiceB + delim + QuestionAnswerChoiceC + delim + QuestionAnswerChoiceD + delim + QImage + delim + AImage + delim + Answer + delim + Rationale.replace("\n", "").strip();
                             print = print.replace("\n", "");
                             outputQueue.add(print + "\n");
+                            if (count % 200 == 0) {
+                                synchronized (writer) {
+                                    while (!outputQueue.isEmpty()) {
+                                        writer.print(outputQueue.poll());
+                                    }
+                                    writer.flush();
+                                }
+                            }
                             String logMsg = "Question ID (" + QuestionID + ") done successfully and logged. This was question " + (i) + " out of " + (questions.length - 1) + ".";
                             logQueue.add(logMsg + "\n");
                             System.out.println(logMsg);
@@ -192,10 +214,12 @@ public class Main {
             executor.shutdown();
             // Merge results
             outputQueue.forEach(s -> outputBuffer.append((String)s));
-            logQueue.forEach(s -> logBuffer.append((String)s));
             writer.print(outputBuffer.toString());
             writer.flush();
             writer.close();
+
+
+            logQueue.forEach(s -> logBuffer.append((String)s));
             logBuffer.append("Processing of " + fileName + " finished on date: " + LocalDate.now() + ", at time: " + LocalTime.now() + "\n");
             logger.print(logBuffer.toString());
             logger.flush();

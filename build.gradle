@@ -52,5 +52,6 @@ application {
 
 tasks.named('runShadow', JavaExec) {
     args "/Users/nikhilrao/Downloads/QandA.pdf"
-    args "/Users/nikhilrao/Downloads/questions1.txt"
+    args "/Users/nikhilrao/Downloads/questions2.txt"
+    args false
 }
